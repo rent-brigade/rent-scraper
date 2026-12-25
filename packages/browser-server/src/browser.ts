@@ -1,5 +1,5 @@
 import puppeteer from 'puppeteer'
-import { access, mkdtemp } from 'fs/promises'
+import { access, mkdtemp, rm } from 'fs/promises'
 import { exec } from 'child_process'
 import { tmpdir } from 'os'
 import path from 'path'
@@ -44,6 +44,7 @@ const findNativeBrowser = async (): Promise<string | null> => {
 const wsChromeEndpointurl = 'http://127.0.0.1:9222/json/version'
 
 let _browser: Awaited<ReturnType<typeof puppeteer.connect>> | null = null
+let _userDataDir: string | null = null
 
 export const waitForBrowser = async (timeoutMs = 15000): Promise<void> => {
   const start = Date.now()
@@ -96,6 +97,7 @@ export const launchBrowser = async (source = 'zillow' as ListingsSource) => {
     await waitForConfigFile(source)
   }
   const userDataDir = await mkdtemp(path.join(tmpdir(), 'chrome-remote-'))
+  _userDataDir = userDataDir
   const browserPref = await getValueFromConfigFile(source, 'browser') as string | null
   const nativePath = browserPref
     ? (nativeBrowserPaths[process.platform] ?? []).find(p => p.toLowerCase().includes(browserPref.toLowerCase())) ?? await findNativeBrowser()
@@ -180,6 +182,12 @@ export const shutdownBrowser = async () => {
       await session.send('Browser.close')
     } catch {
       await browser.disconnect()
+    }
+    // clean up the temp user data dir to prevent /tmp from filling up over time
+    if (_userDataDir) {
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      await rm(_userDataDir, { recursive: true, force: true }).catch(() => {})
+      _userDataDir = null
     }
     return { status: 'closed' }
   } else {
