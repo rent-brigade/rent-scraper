@@ -27,7 +27,9 @@
     "lint": "pnpm run --parallel lint",
     "lint:fix": "pnpm run --parallel lint:fix",
     "prepare": "husky",
-    "release": "pnpm run lint && pnpm run build && bumpp -r && pnpm publish -r --no-git-checks --access=public"
+    "bump": "pnpm run build && bumpp -r",
+    "release": "pnpm publish -r --no-git-checks --access=public",
+    "bump-and-release": "pnpm run bump && pnpm run release"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.1",
